@@ -1,0 +1,17 @@
+# SSH keys
+*.pem
+*.key
+id_rsa
+id_ed25519
+
+# Ansible Vault password
+.vault_pass
+vault_password
+
+# Temporary files
+*.retry
+*.log
+
+# Python
+__pycache__/
+*.pyc
