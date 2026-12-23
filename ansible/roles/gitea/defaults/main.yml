@@ -1,0 +1,9 @@
+---
+gitea_work_dir: /var/lib/gitea
+gitea_config_dir: /etc/gitea
+gitea_binary_path: /usr/local/bin/gitea
+
+gitea_domain: localhost
+
+gitea_db_host: 127.0.0.1
+gitea_db_port: 5432

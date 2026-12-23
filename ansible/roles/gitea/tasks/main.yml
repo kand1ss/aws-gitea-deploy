@@ -1,0 +1,18 @@
+---
+- name: Configure Gitea user
+  ansible.builtin.import_tasks: user.yml
+
+- name: Configure Gitea FS
+  ansible.builtin.import_tasks: fs.yml
+
+- name: Install Gitea
+  ansible.builtin.import_tasks: install.yml
+
+- name: Configure Gitea application
+  ansible.builtin.import_tasks: config.yml
+
+- name: Configure Gitea admin user
+  ansible.builtin.import_tasks: admin.yml
+
+- name: Configure Gitea service
+  ansible.builtin.import_tasks: service.yml

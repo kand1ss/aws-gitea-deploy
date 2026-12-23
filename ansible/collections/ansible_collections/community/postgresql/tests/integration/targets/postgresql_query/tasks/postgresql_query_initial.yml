@@ -1,0 +1,1191 @@
+- vars:
+    pg_parameters: &pg_parameters
+      login_user: '{{ pg_user }}'
+      login_db: postgres
+      connect_params:
+        connect_timeout: 30
+
+  block:
+
+  - name: postgresql_query - drop test table if exists
+    become_user: '{{ pg_user }}'
+    become: true
+    shell: psql postgres -U "{{ pg_user }}" -t -c "DROP TABLE IF EXISTS test_table;"
+    ignore_errors: true
+
+  - name: postgresql_query - create test table called test_table
+    become_user: '{{ pg_user }}'
+    become: true
+    shell: psql postgres -U "{{ pg_user }}" -t -c "CREATE TABLE test_table (id int, story text);"
+    ignore_errors: true
+
+  - name: postgresql_query - insert some data into test_table
+    become_user: '{{ pg_user }}'
+    become: true
+    shell: psql postgres -U "{{ pg_user }}" -t -c "INSERT INTO test_table (id, story) VALUES (1, 'first'), (2, 'second'), (3, 'third');"
+    ignore_errors: true
+
+  - name: postgresql_query - analyze test_table
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: ANALYZE test_table
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is changed
+      - result.query == 'ANALYZE test_table'
+      - result.query_list == ['ANALYZE test_table']
+      - result.rowcount == 0
+      - result.statusmessage == 'ANALYZE'
+      - result.query_result == {}
+      - result.query_all_results == [{}]
+      - result.execution_time_ms[0] > 0
+
+  - name: postgresql_query - simple select query to test_table
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT * FROM test_table
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query == 'SELECT * FROM test_table'
+      - result.rowcount == 3
+      - result.statusmessage == 'SELECT 3' or result.statusmessage == 'SELECT'
+      - result.query_result[0].id == 1
+      - result.query_result[1].id == 2
+      - result.query_result[2].id == 3
+      - result.query_result[0].story == 'first'
+      - result.query_result[1].story == 'second'
+      - result.query_result[2].story == 'third'
+
+  - name: postgresql_query - select query with named args
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT id FROM test_table WHERE id = %(id_val)s AND story = %(story_val)s
+      named_args:
+        id_val: 1
+        story_val: first
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query == "SELECT id FROM test_table WHERE id = 1 AND story = 'first'" or result.query == "SELECT id FROM test_table WHERE id = 1 AND story = E'first'"
+      - result.rowcount == 1
+      - result.statusmessage == 'SELECT 1' or result.statusmessage == 'SELECT'
+      - result.query_result[0].id == 1
+
+  - name: postgresql_query - select query with positional arguments
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT story FROM test_table WHERE id = %s AND story = %s
+      positional_args:
+      - 2
+      - second
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query == "SELECT story FROM test_table WHERE id = 2 AND story = 'second'" or result.query == "SELECT story FROM test_table WHERE id = 2 AND story = E'second'"
+      - result.rowcount == 1
+      - result.statusmessage == 'SELECT 1' or result.statusmessage == 'SELECT'
+      - result.query_result[0].story == 'second'
+
+  - name: postgresql_query - simple update query
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: UPDATE test_table SET story = 'new' WHERE id = 3
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is changed
+      - result.query == "UPDATE test_table SET story = 'new' WHERE id = 3"
+      - result.rowcount == 1
+      - result.statusmessage == 'UPDATE 1'
+      - result.query_result == {}
+
+  - name: check the previous update
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT * FROM test_table WHERE story = 'new' AND id = 3
+    register: result
+
+  - assert:
+      that:
+      - result.rowcount == 1
+
+  - name: postgresql_query - simple update query in check_mode
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: UPDATE test_table SET story = 'CHECK_MODE' WHERE id = 3
+    register: result
+    check_mode: true
+
+  - assert:
+      that:
+      - result is changed
+      - result.query == "UPDATE test_table SET story = 'CHECK_MODE' WHERE id = 3"
+      - result.rowcount == 1
+      - result.statusmessage == 'UPDATE 1'
+      - result.query_result == {}
+
+  - name: check the previous update that nothing has been changed
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT * FROM test_table WHERE story = 'CHECK_MODE' AND id = 3
+    register: result
+
+  - assert:
+      that:
+      - result.rowcount == 0
+
+  - name: postgresql_query - try to update not existing row
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: UPDATE test_table SET story = 'new' WHERE id = 100
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query == "UPDATE test_table SET story = 'new' WHERE id = 100"
+      - result.rowcount == 0
+      - result.statusmessage == 'UPDATE 0'
+      - result.query_result == {}
+
+  - name: postgresql_query - insert query
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: INSERT INTO test_table (id, story) VALUES (%s, %s)
+      positional_args:
+      - 4
+      - fourth
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is changed
+      - result.query == "INSERT INTO test_table (id, story) VALUES (4, 'fourth')" or result.query == "INSERT INTO test_table (id, story) VALUES (4, E'fourth')"
+      - result.rowcount == 1
+      - result.statusmessage == 'INSERT 0 1'
+      - result.query_result == {}
+
+  - name: postgresql_query - truncate test_table
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: TRUNCATE test_table
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is changed
+      - result.query == "TRUNCATE test_table"
+      - result.rowcount == 0
+      - result.statusmessage == 'TRUNCATE TABLE'
+      - result.query_result == {}
+
+  - name: postgresql_query - alter test_table
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: ALTER TABLE test_table ADD COLUMN foo int
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is changed
+      - result.query == "ALTER TABLE test_table ADD COLUMN foo int"
+      - result.rowcount == 0
+      - result.statusmessage == 'ALTER TABLE'
+
+  - name: postgresql_query - alter test_table using encoding
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: ALTER TABLE test_table ADD COLUMN foo2 int
+      encoding: 'UTF-8'
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is changed
+      - result.query == "ALTER TABLE test_table ADD COLUMN foo2 int"
+      - result.rowcount == 0
+      - result.statusmessage == 'ALTER TABLE'
+
+  - name: postgresql_query - alter test_table using bad encoding
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: ALTER TABLE test_table ADD COLUMN foo888 int
+      encoding: 'UTF-888-bad'
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result.failed == true
+
+  ##########################################################
+  # Executed query returned with a client encoding other than UTF-8
+  - name: Run a query with non-ASCII text and the LATIN1 client encoding
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT %s AS arg, 'caffè' AS literal
+      positional_args:
+      - è
+      encoding: LATIN1
+    register: result
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query is search("SELECT .*è.* AS arg, 'caffè' AS literal")
+      - result.query_result[0].arg == 'è'
+      - result.query_result[0].literal == 'caffè'
+
+  - name: postgresql_query - vacuum without autocommit must fail
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: VACUUM
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result.failed == true
+
+  - name: postgresql_query - autocommit in check_mode must fail
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: VACUUM
+      autocommit: true
+    check_mode: true
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result.failed == true
+      - result.msg == "Using autocommit is mutually exclusive with check_mode"
+
+  - name: postgresql_query - vacuum with autocommit
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: VACUUM
+      autocommit: true
+    register: result
+
+  - assert:
+      that:
+      - result is changed
+      - result.query == "VACUUM"
+      - result.rowcount == 0
+      - result.statusmessage == 'VACUUM'
+      - result.query_result == {}
+
+  ######################################################################
+  # Change detection for statements whose command tag is "SELECT <rows>"
+  # but which create a relation, and for MERGE
+  - name: Drop the relations created by the tests below
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query:
+      - DROP TABLE IF EXISTS query_ctas, query_ctas_empty, query_select_into, query_merge
+      - DROP MATERIALIZED VIEW IF EXISTS query_matview
+
+  - name: Create a table with CREATE TABLE AS
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: CREATE TABLE query_ctas AS SELECT 1 AS id
+    register: result
+
+  - assert:
+      that:
+      - result is changed
+      - result.statusmessage == 'SELECT 1'
+      - result.query_result == {}
+
+  - name: Create a table with CREATE TABLE AS from a query without rows
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: CREATE TABLE query_ctas_empty AS SELECT 1 AS id WHERE false
+    register: result
+
+  - assert:
+      that:
+      - result is changed
+      - result.statusmessage == 'SELECT 0'
+
+  - name: Create a table with SELECT INTO
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT 1 AS id INTO query_select_into
+    register: result
+
+  - assert:
+      that:
+      - result is changed
+      - result.statusmessage == 'SELECT 1'
+
+  - name: Create a materialized view
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: CREATE MATERIALIZED VIEW query_matview AS SELECT 1 AS id
+    register: result
+
+  - assert:
+      that:
+      - result is changed
+      - result.statusmessage == 'SELECT 1'
+
+  - name: Check that the relations exist
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: >-
+        SELECT relname FROM pg_class
+        WHERE relname IN ('query_ctas', 'query_ctas_empty', 'query_select_into', 'query_matview')
+        ORDER BY relname
+    register: result
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query_result | map(attribute='relname') | list == ['query_ctas', 'query_ctas_empty', 'query_matview', 'query_select_into']
+
+  - name: Select from the new table, no rows returned
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT id FROM query_ctas_empty
+    register: result
+
+  - assert:
+      that:
+      - result is not changed
+      - result.statusmessage == 'SELECT 0'
+
+  - name: Test MERGE
+    when: postgres_version_resp.stdout is version('15', '>=')
+    block:
+    - name: Create a table for MERGE
+      become_user: '{{ pg_user }}'
+      become: true
+      postgresql_query:
+        <<: *pg_parameters
+        query: CREATE TABLE query_merge (id int PRIMARY KEY, val text)
+
+    - name: Insert a row with MERGE
+      become_user: '{{ pg_user }}'
+      become: true
+      postgresql_query:
+        <<: *pg_parameters
+        query: >-
+          MERGE INTO query_merge AS t USING (SELECT 1 AS id) AS s ON t.id = s.id
+          WHEN NOT MATCHED THEN INSERT VALUES (s.id, 'merged')
+      register: result
+
+    - assert:
+        that:
+        - result is changed
+        - result.statusmessage == 'MERGE 1'
+        - result.rowcount == 1
+
+    - name: Run the same MERGE again, no rows affected
+      become_user: '{{ pg_user }}'
+      become: true
+      postgresql_query:
+        <<: *pg_parameters
+        query: >-
+          MERGE INTO query_merge AS t USING (SELECT 1 AS id) AS s ON t.id = s.id
+          WHEN NOT MATCHED THEN INSERT VALUES (s.id, 'merged')
+      register: result
+
+    - assert:
+        that:
+        - result is not changed
+        - result.statusmessage == 'MERGE 0'
+        - result.rowcount == 0
+
+    - name: Check that the table has one row
+      become_user: '{{ pg_user }}'
+      become: true
+      postgresql_query:
+        <<: *pg_parameters
+        query: SELECT id, val FROM query_merge
+      register: result
+
+    - assert:
+        that:
+        - result.query_result | length == 1
+        - result.query_result[0].id == 1
+        - result.query_result[0].val == 'merged'
+
+  - name: Drop the relations created by the tests above
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query:
+      - DROP TABLE IF EXISTS query_ctas, query_ctas_empty, query_select_into, query_merge
+      - DROP MATERIALIZED VIEW IF EXISTS query_matview
+
+  - name: postgresql_query - create test table for issue 59955
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_table:
+      login_user: '{{ pg_user }}'
+      login_db: postgres
+      name: test_array_table
+      columns:
+      - arr_col int[]
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  - set_fact:
+      my_list:
+      - 1
+      - 2
+      - 3
+      my_arr: '{1, 2, 3}'
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  - name: postgresql_query - insert array into test table by positional args
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: INSERT INTO test_array_table (arr_col) VALUES (%s)
+      positional_args:
+      - '{{ my_list }}'
+    register: result
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  - assert:
+      that:
+      - result is changed
+      - result.query == "INSERT INTO test_array_table (arr_col) VALUES ('{1, 2, 3}')"
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  - name: postgresql_query - select array from test table by passing positional_args
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT * FROM test_array_table WHERE arr_col = %s
+      positional_args:
+      - '{{ my_list }}'
+    register: result
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query == "SELECT * FROM test_array_table WHERE arr_col = '{1, 2, 3}'"
+      - result.rowcount == 1
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  - name: postgresql_query - select array from test table by passing named_args
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT * FROM test_array_table WHERE arr_col = %(arr_val)s
+      named_args:
+        arr_val:
+        - '{{ my_list }}'
+    register: result
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query == "SELECT * FROM test_array_table WHERE arr_col = '{1, 2, 3}'"
+      - result.rowcount == 1
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  - name: postgresql_query - select array from test table by passing positional_args as a string
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT * FROM test_array_table WHERE arr_col = %s
+      positional_args:
+      - '{{ my_arr|string }}'
+      trust_input: true
+    register: result
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query == "SELECT * FROM test_array_table WHERE arr_col = '{1, 2, 3}'"
+      - result.rowcount == 1
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  # https://github.com/ansible-collections/community.postgresql/issues/411
+  - set_fact:
+      my_str_list:
+      - a
+      - b c
+      - it's
+      - say "hi"
+      - back\slash
+      - x,y
+      - '{z}'
+      - ''
+
+  - name: postgresql_query - pass a list of strings by positional_args
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT unnest(%s::text[]) AS elem
+      positional_args:
+      - '{{ my_str_list }}'
+    register: result
+
+  - assert:
+      that:
+      - result is not changed
+      - result.rowcount == 8
+      - result.query_result | map(attribute='elem') | list == my_str_list
+
+  - name: postgresql_query - pass a list of strings by named_args
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT unnest(%(str_val)s::text[]) AS elem
+      named_args:
+        str_val: '{{ my_str_list }}'
+    register: result
+
+  - assert:
+      that:
+      - result is not changed
+      - result.rowcount == 8
+      - result.query_result | map(attribute='elem') | list == my_str_list
+
+  - name: postgresql_query - compare a list of strings with an array
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT %s::text[] = ARRAY['a', 'b'] AS same
+      positional_args:
+      - ['a', 'b']
+    register: result
+
+  - assert:
+      that:
+      - result.query_result[0].same
+
+  - name: postgresql_query - pass None in a list as NULL
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: >-
+        SELECT %s::text[] = ARRAY['a', NULL, 'NULL']::text[] AS same_text,
+               %s::int[] = ARRAY[1, NULL]::int[] AS same_int,
+               array_position(%s::text[], NULL) AS null_pos
+      positional_args:
+      - ['a', null, 'NULL']
+      - [1, null]
+      - ['a', null, 'NULL']
+    register: result
+
+  - assert:
+      that:
+      - result.query_result[0].same_text
+      - result.query_result[0].same_int
+      - result.query_result[0].null_pos == 2
+
+  ####################################################
+  # Lists of lists passed as multidimensional arrays
+  - name: Pass lists of lists by positional_args
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: >-
+        SELECT %s::int[] = ARRAY[[1, 2], [3, 4]] AS same_int,
+               %s::text[] = ARRAY[['a', 'b'], ['c', NULL]] AS same_text,
+               array_ndims(%s::int[]) AS ndims
+      positional_args:
+      - [[1, 2], [3, 4]]
+      - [['a', 'b'], ['c', null]]
+      - [[1, 2], [3, 4]]
+    register: result
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query_result[0].same_int
+      - result.query_result[0].same_text
+      - result.query_result[0].ndims == 2
+
+  - name: Pass a list of lists by named_args
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT %(val)s::text[] = ARRAY[['a b', 'c,d'], ['{e}', 'f']] AS same
+      named_args:
+        val: [['a b', 'c,d'], ['{e}', 'f']]
+    register: result
+
+  - assert:
+      that:
+      - result.query_result[0].same
+
+  - name: Pass a list that only wraps another list, as a one-dimensional array
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT %s::text[] = ARRAY['a', 'b'] AS same, array_ndims(%s::text[]) AS ndims
+      positional_args:
+      - [['a', 'b']]
+      - [['a', 'b']]
+    register: result
+
+  - assert:
+      that:
+      - result.query_result[0].same
+      - result.query_result[0].ndims == 1
+
+  - name: postgresql_query - test trust_input parameter
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      session_role: 'curious.anonymous"; SELECT * FROM information_schema.tables; --'
+      query: SELECT version()
+      trust_input: false
+    ignore_errors: true
+    register: result
+
+  - assert:
+      that:
+      - result is failed
+      - result.msg is search('is potentially dangerous')
+
+  ##############################################
+  # Clear errors when there is no query to run
+  - name: Run the module without query, must fail
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is failed
+      - "result.msg == 'missing required arguments: query'"
+
+  - name: Pass an empty list of queries, must fail
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: []
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is failed
+      - result.msg == 'query argument must contain at least one query'
+
+  - name: Pass a query that is neither a string nor a list, must fail
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: 0
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is failed
+      - result.msg == 'query argument must be of type string or list'
+
+  - name: Pass queries without statements, must fail
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: '{{ item }}'
+    register: result
+    ignore_errors: true
+    loop:
+    - ''
+    - '  '
+    - '-- only a comment'
+    - '/* only a comment */ ;'
+
+  - assert:
+      that:
+      - item is failed
+      - item.msg is search("can't execute an empty query")
+    loop: '{{ result.results }}'
+    loop_control:
+      label: '{{ item.item }}'
+
+  - name: Run a query after one without statements, nothing must be committed
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query:
+      - CREATE TABLE query_empty_test (id int)
+      - '-- only a comment'
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is failed
+      - result.msg is search("can't execute an empty query")
+
+  - name: Check that the table of the failed task does not exist
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT 1 FROM pg_class WHERE relname = 'query_empty_test'
+    register: result
+
+  - assert:
+      that:
+      - result.rowcount == 0
+
+  - name: postgresql_query - clean up
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_table:
+      login_user: '{{ pg_user }}'
+      login_db: postgres
+      name: test_array_table
+      state: absent
+    when: postgres_version_resp.stdout is version('9.4', '>=')
+
+  #############################
+  # Check search_path parameter
+
+  - name: postgresql_query - create test schemas
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_schema:
+      login_user: '{{ pg_user }}'
+      login_db: postgres
+      name: '{{ item }}'
+    loop:
+    - query_test1
+    - query_test2
+
+  - name: postgresql_query - create test tables
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_table:
+      login_user: '{{ pg_user }}'
+      login_db: postgres
+      name: '{{ item }}'
+      columns:
+      - id int
+    loop:
+    - 'query_test1.test1'
+    - 'query_test2.test2'
+
+  - name: postgresql_query - insert data
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: 'INSERT INTO {{ item }} (id) VALUES (1)'
+      search_path:
+      - query_test1
+      - query_test2
+    loop:
+    - test1
+    - test2
+
+  - name: postgresql_query - get data
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: 'SELECT id FROM test1'
+      search_path:
+      - query_test1
+      - query_test2
+    register: result
+
+  - assert:
+      that:
+      - result.rowcount == 1
+
+  - name: postgresql_query - get data, must fail
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: 'SELECT id FROM test1'
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is failed
+
+  ##################################################################
+  # search_path with schema names that need quoting in SQL
+  - name: Create schemas whose names need quoting
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query:
+      - DROP SCHEMA IF EXISTS "query-sp", "QuerySp" CASCADE
+      - CREATE SCHEMA "query-sp"
+      - CREATE TABLE "query-sp".sp_hyphen (id int)
+      - CREATE SCHEMA "QuerySp"
+      - CREATE TABLE "QuerySp".sp_case (id int)
+
+  - name: Select from a schema whose name contains a hyphen
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT current_schemas(false) AS schemas, count(*) AS n FROM sp_hyphen
+      search_path:
+      - query-sp
+      - public
+    register: result
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query_result[0].schemas == ['query-sp', 'public']
+
+  - name: Select from a schema with upper-case letters, name in double quotes
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT count(*) AS n FROM sp_case
+      search_path:
+      - '"QuerySp"'
+    register: result
+
+  - assert:
+      that:
+      - result.query_result[0].n == 0
+
+  - name: Select from a schema with upper-case letters, name as a string literal
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT count(*) AS n FROM sp_case
+      search_path:
+      - "'QuerySp'"
+    register: result
+
+  - assert:
+      that:
+      - result.query_result[0].n == 0
+
+  - name: A name without quotes is folded to lower case, must fail
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT count(*) AS n FROM sp_case
+      search_path:
+      - QuerySp
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is failed
+      - result.msg is search('relation "sp_case" does not exist')
+
+  - name: Use $user in search_path
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT current_setting('search_path') AS search_path
+      search_path:
+      - $user
+      - public
+    register: result
+
+  - assert:
+      that:
+      - result.query_result[0].search_path == '$user, public'
+
+  - name: A search_path element is not run as SQL, must fail
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT 1
+      search_path:
+      - public; CREATE TABLE query_sp_injected (id int)
+    register: result
+    ignore_errors: true
+
+  - assert:
+      that:
+      - result is failed
+      - result.msg is search('Could not set search_path')
+
+  - name: Check that the statement in search_path did not run
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT 1 FROM pg_class WHERE relname = 'query_sp_injected'
+    register: result
+
+  - assert:
+      that:
+      - result.rowcount == 0
+
+  - name: Drop the schemas
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: DROP SCHEMA "query-sp", "QuerySp" CASCADE
+
+  #############################################################################
+  # Issue https://github.com/ansible-collections/community.postgresql/issues/45
+  - name: Create table containing a decimal value
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: CREATE TABLE blabla (id int, num decimal)
+
+  - name: Insert data
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: INSERT INTO blabla (id, num) VALUES (1, 1::decimal)
+
+  - name: Get data
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: SELECT * FROM blabla
+    register: result
+
+  - assert:
+      that:
+      - result.rowcount == 1
+      - result.execution_time_ms[0] > 0
+
+  #############################################################################
+  # Issue https://github.com/ansible-collections/community.postgresql/issues/47
+  - name: Get datetime.timedelta value
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: "SELECT EXTRACT(epoch from make_interval(secs => 3)) AS extract"
+    register: result
+    when: postgres_version_resp.stdout is version('10', '>=')
+
+  - assert:
+      that:
+      - result.rowcount == 1
+      - result.query_result[0]["extract"] == 3 or result.query_result[0]["extract"] == 3.0
+    when: postgres_version_resp.stdout is version('10', '>=')
+
+  - name: Get interval value
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: "SELECT make_interval(secs => 3)"
+    register: result
+    when: postgres_version_resp.stdout is version('10', '>=')
+
+  - assert:
+      that:
+      - result.rowcount == 1
+      - result.query_result[0]["make_interval"] == "0:00:03"
+    when: postgres_version_resp.stdout is version('10', '>=')
+
+  #####################################################################
+  # Values of types that the drivers load as objects Ansible cannot
+  # return are returned as text; numeric and interval inside arrays are
+  # converted like single values. Arrays of uuid and multirange values
+  # are returned as the driver returns arrays of a type it has no loader
+  # for, like point: a single string with psycopg2, a list with psycopg 3
+  - name: Select values of several types
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: >-
+        SELECT ARRAY[1.5, NULL]::numeric[] AS numerics,
+               ARRAY['3 seconds'::interval] AS intervals,
+               '\x00ff'::bytea AS bytes,
+               ARRAY['\x01'::bytea] AS bytes_array,
+               'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::uuid AS uuid,
+               ARRAY['a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::uuid] AS uuids,
+               '192.168.0.1/24'::inet AS inet,
+               ARRAY['192.168.0.1/24'::inet, NULL] AS inets,
+               ARRAY['(1,2)'::point] AS points,
+               '192.168.0.0/24'::cidr AS cidr,
+               '[1,5)'::int4range AS int_range,
+               'empty'::numrange AS empty_range,
+               '[2020-01-01,)'::daterange AS date_range,
+               'infinity'::timestamp AS ts_infinity,
+               '-infinity'::date AS date_minus_infinity
+    register: result
+
+  - assert:
+      that:
+      - result is not changed
+      - result.query_result[0].numerics == [1.5, None]
+      - result.query_result[0].intervals == ['0:00:03']
+      - result.query_result[0].bytes == '\\x00ff'
+      - result.query_result[0].bytes_array == ['\\x01']
+      - result.query_result[0].uuid == 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'
+      - result.query_result[0].points in [['(1,2)'], '{"(1,2)"}']
+      - result.query_result[0].uuids in [['a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'], '{a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11}']
+      - (result.query_result[0].uuids is string) == (result.query_result[0].points is string)
+      - result.query_result[0].inet == '192.168.0.1/24'
+      - result.query_result[0].inets == ['192.168.0.1/24', None]
+      - result.query_result[0].cidr == '192.168.0.0/24'
+      - result.query_result[0].int_range == '[1,5)'
+      - result.query_result[0].empty_range == 'empty'
+      - result.query_result[0].date_range == '[2020-01-01,)'
+      - result.query_result[0].ts_infinity is search('^9999-12-31')
+      - result.query_result[0].date_minus_infinity == '0001-01-01'
+
+  - name: Select a multirange
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: >-
+        SELECT '{[1,2),[5,6)}'::int4multirange AS ranges,
+               ARRAY['{[1,2)}'::int4multirange] AS ranges_array,
+               ARRAY['(1,2)'::point] AS points
+    register: result
+    when: postgres_version_resp.stdout is version('14', '>=')
+
+  - assert:
+      that:
+      - result.query_result[0].ranges == '{[1,2),[5,6)}'
+      - result.query_result[0].ranges_array in [['{[1,2)}'], '{"{[1,2)}"}']
+      - (result.query_result[0].ranges_array is string) == (result.query_result[0].points is string)
+    when: postgres_version_resp.stdout is version('14', '>=')
+
+  ##############################################################################
+  # Issue https://github.com/ansible-collections/community.postgresql/issues/312
+  - name: Run several queries
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query:
+      - SELECT 1
+      - SELECT 1
+      - SELECT 1
+    register: result
+
+  - assert:
+      that:
+      - result.rowcount == 3
+      - result.query_result[0]["?column?"] == 1
+      - 'result.query_all_results == [[{"?column?": 1}], [{"?column?": 1}], [{"?column?": 1}]]'
+      - result.execution_time_ms[0] > 0
+      - result.execution_time_ms[1] > 0
+      - result.execution_time_ms[2] > 0
+
+  - name: Run SHOW query
+    become_user: '{{ pg_user }}'
+    become: true
+    postgresql_query:
+      <<: *pg_parameters
+      query: "SHOW hba_file"
+    register: result
+  
+  - assert:
+      that:
+      - result is not changed

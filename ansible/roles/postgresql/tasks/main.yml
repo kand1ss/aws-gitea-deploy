@@ -1,0 +1,35 @@
+---
+- name: Prepare database
+  become: true
+
+  vars:
+    db_name: "{{ vault_db_name }}"
+    db_user: "{{ vault_db_user }}"
+    db_password: "{{ vault_db_password }}"
+
+  block:
+    - name: Install PostgreSQL Python dependencies
+      ansible.builtin.apt:
+        name:
+          - python3-psycopg2
+        state: present
+        update_cache: true
+
+    - name: Install PostgreSQL
+      ansible.builtin.apt:
+        name: postgresql
+        state: present
+    
+    - name: Create user
+      community.postgresql.postgresql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_password }}"
+        state: present
+      become_user: postgres
+
+    - name: Create database
+      community.postgresql.postgresql_db:
+        name: "{{ db_name }}"
+        owner: "{{ db_user }}"
+        state: present
+      become_user: postgres

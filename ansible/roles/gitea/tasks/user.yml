@@ -1,0 +1,18 @@
+---
+- name: Create git group
+  ansible.builtin.group:
+    name: git
+    system: true
+    state: present
+
+- name: Create git user
+  ansible.builtin.user:
+    name: git
+    system: true
+    shell: /bin/bash
+    comment: Git Version Control
+    group: git
+    password_lock: true
+    home: /home/git
+    create_home: true
+    state: present

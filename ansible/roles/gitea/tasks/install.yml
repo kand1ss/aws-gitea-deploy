@@ -1,0 +1,74 @@
+---
+- name: Install Gitea
+  become: true
+  vars:
+    gitea_version: "28.5.0"
+    gitea_binary: "gitea-{{ gitea_version }}-linux-amd64"
+    gitea_url: "https://dl.gitea.com/gitea/{{ gitea_version }}"
+
+  block:
+
+    - name: Create temporary GPG directory
+      ansible.builtin.file:
+        path: /tmp/gitea-gnupg
+        state: directory
+        mode: '0700'
+      
+    - name: Ensure curl present
+      ansible.builtin.apt:
+        name: curl
+        state: present
+
+    - name: Download Gitea binary
+      ansible.builtin.get_url:
+        url: "{{ gitea_url }}/{{ gitea_binary }}"
+        dest: "/tmp/{{ gitea_binary }}"
+        mode: '0644'
+
+    - name: Download Gitea signature
+      ansible.builtin.get_url:
+        url: "{{ gitea_url }}/{{ gitea_binary }}.asc"
+        dest: "/tmp/{{ gitea_binary }}.asc"
+        mode: '0644'
+
+    - name: Import Gitea GPG key
+      ansible.builtin.command:
+        argv:
+          - gpg
+          - --homedir
+          - /tmp/gitea-gnupg
+          - --batch
+          - --keyserver
+          - hkps://keys.openpgp.org
+          - --recv-keys
+          - 7C9E68152594688862D62AF62D9AE806EC1592E2
+      changed_when: false
+
+    - name: Verify Gitea signature
+      ansible.builtin.command:
+        argv:
+          - gpg
+          - --homedir
+          - /tmp/gitea-gnupg
+          - --verify
+          - "/tmp/{{ gitea_binary }}.asc"
+          - "/tmp/{{ gitea_binary }}"
+      changed_when: false
+
+    - name: Install Gitea binary
+      ansible.builtin.copy:
+        src: "/tmp/{{ gitea_binary }}"
+        dest: "{{ gitea_binary_path }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Remove temporary files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/tmp/{{ gitea_binary }}"
+        - "/tmp/{{ gitea_binary }}.asc"
+        - /tmp/gitea-gnupg

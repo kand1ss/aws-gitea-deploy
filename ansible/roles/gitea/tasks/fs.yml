@@ -1,0 +1,29 @@
+---
+- name: Create directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: git
+    group: git
+    mode: '0750'
+  loop:
+    - "{{ gitea_work_dir }}/custom"
+    - "{{ gitea_work_dir }}/data"
+    - "{{ gitea_work_dir }}/log"
+
+- name: Set permissions on directory
+  ansible.builtin.file:
+    path: "{{ gitea_work_dir }}"
+    state: directory
+    owner: git
+    group: git
+    mode: '0750'
+    recurse: true
+    
+- name: Create Gitea configuration directory
+  ansible.builtin.file:
+    path: "{{ gitea_config_dir }}"
+    state: directory
+    owner: root
+    group: git
+    mode: '0770'

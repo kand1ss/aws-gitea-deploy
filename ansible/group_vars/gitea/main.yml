@@ -1,0 +1,3 @@
+---
+gitea_host: 127.0.0.1
+gitea_http_port: 3000

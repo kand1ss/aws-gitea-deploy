@@ -1,0 +1,20 @@
+[Unit]
+Description=Gitea (Git with a cup of tea)
+After=network.target
+Wants=postgresql.service
+After=postgresql.service
+
+[Service]
+RestartSec=2s
+Type=simple
+User=git
+Group=git
+WorkingDirectory={{ gitea_work_dir }}
+ExecStart={{ gitea_binary_path }} web --config {{ gitea_config_dir }}/app.ini
+Restart=always
+Environment=USER=git
+Environment=HOME=/home/git
+Environment=GITEA_WORK_DIR={{ gitea_work_dir }}
+
+[Install]
+WantedBy=multi-user.target

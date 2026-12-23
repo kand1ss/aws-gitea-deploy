@@ -1,0 +1,23 @@
+APP_NAME = Gitea
+RUN_USER = git
+RUN_MODE = prod
+
+[server]
+DOMAIN = {{ gitea_domain | default('localhost') }}
+HTTP_ADDR = {{ gitea_host }}
+HTTP_PORT = {{ gitea_http_port }}
+ROOT_URL = http://{{ gitea_domain | default('localhost') }}:3000/
+APP_DATA_PATH = {{ gitea_work_dir }}/data
+
+[database]
+DB_TYPE = postgres
+HOST = {{ gitea_db_host }}:{{ gitea_db_port }}
+NAME = {{ vault_db_name }}
+USER = {{ vault_db_user }}
+PASSWD = {{ vault_db_password }}
+SSL_MODE = disable
+
+[security]
+INSTALL_LOCK = true
+SECRET_KEY = {{ vault_gitea_secret_key }}
+INTERNAL_TOKEN = {{ vault_gitea_internal_token }}
