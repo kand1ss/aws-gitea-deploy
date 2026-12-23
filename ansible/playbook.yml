@@ -1,18 +1,18 @@
 ---
 - name: Setup database
   become: true
-  hosts: databases
+  hosts: database
   roles:
     - postgresql
     
 - name: Setup app
   become: true
-  hosts: gitea
+  hosts: app
   roles:
     - gitea
 
 - name: Setup nginx
   become: true
-  hosts: gitea
+  hosts: app
   roles:
     - nginx

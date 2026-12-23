@@ -6,21 +6,39 @@
     db_name: "{{ vault_db_name }}"
     db_user: "{{ vault_db_user }}"
     db_password: "{{ vault_db_password }}"
+    db_host: "{{ ansible_facts['default_ipv4']['address'] }}"
 
   block:
-    - name: Install PostgreSQL Python dependencies
+    - name: Install PostgreSQL dependencies
       ansible.builtin.apt:
         name:
+          - postgresql
           - python3-psycopg2
         state: present
         update_cache: true
+        cache_valid_time: 3600
 
-    - name: Install PostgreSQL
-      ansible.builtin.apt:
+    - name: Ensure PostgreSQL is running
+      ansible.builtin.service:
         name: postgresql
-        state: present
+        state: started
+        enabled: true
+
+    - name: Configure PostgreSQL listen address
+      community.postgresql.postgresql_alter_system:
+        param: listen_addresses
+        value: "{{ db_host }}"
+      become_user: postgres
+      notify: Restart PostgreSQL
+
+    - name: Configure PostgreSQL password encryption
+      community.postgresql.postgresql_alter_system:
+        param: password_encryption
+        value: scram-sha-256
+      become_user: postgres
+      notify: Restart PostgreSQL
     
-    - name: Create user
+    - name: Create database user
       community.postgresql.postgresql_user:
         name: "{{ db_user }}"
         password: "{{ db_password }}"
@@ -33,3 +51,31 @@
         owner: "{{ db_user }}"
         state: present
       become_user: postgres
+
+    - name: Get PostgreSQL HBA configuration path
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - postgres
+          - psql
+          - -tAc
+          - SHOW hba_file;
+      register: postgresql_hba_file
+      changed_when: false
+    
+    # Configure client authentication
+    - name: Allow Gitea to connect through private IP
+      community.postgresql.postgresql_pg_hba:
+        dest: "{{ postgresql_hba_file.stdout | trim }}"
+        contype: host
+        databases: "{{ db_name }}"
+        users: "{{ db_user }}"
+        source: "{{ db_host }}/32"
+        method: scram-sha-256
+        state: present
+      notify: Restart PostgreSQL
+
+    # Apply configuration before deploying Gitea
+    - name: Apply PostgreSQL configuration
+      ansible.builtin.meta: flush_handlers

@@ -1,0 +1,8 @@
+---
+gitea_host: 127.0.0.1
+gitea_http_port: 3000
+gitea_db_host: >-
+  {{ hostvars[groups['database_write_endpoint'][0]].db_endpoint }}
+
+gitea_db_port: >-
+  {{ hostvars[groups['database_write_endpoint'][0]].db_port }}

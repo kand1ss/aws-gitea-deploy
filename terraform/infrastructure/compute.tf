@@ -80,7 +80,12 @@ resource "aws_instance" "gitea" {
     encrypted   = true
   }
 
-  tags = { Name = "${local.name}-ec2" }
+  tags = { 
+    Name = "${local.name}-ec2"
+    AnsibleRoleApplication = "true"
+    AnsibleRoleDatabase = "true"
+    DatabaseWriteEndpoint = "true"
+  }
 
   lifecycle {
     ignore_changes = [ami]

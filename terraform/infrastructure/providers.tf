@@ -24,6 +24,6 @@ provider "aws" {
   }
 
   default_tags {
-    tags = { Project = "Gitea", ManagedBy = "terraform" }
+    tags = { Project = "Gitea", ManagedBy = "terraform", Environment = "Development" }
   }
 }

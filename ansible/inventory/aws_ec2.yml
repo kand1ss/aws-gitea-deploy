@@ -1,0 +1,24 @@
+---
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - eu-north-1
+
+filters:
+  instance-state-name: running
+  "tag:Project": Gitea
+
+hostnames:
+  - tag:Name
+  - public_ip_address
+  - private_ip_address
+
+compose:
+  ansible_host: public_ip_address | default(private_ip_address)
+  db_endpoint: private_ip_address
+  db_port: "'5432'"
+
+groups:
+  app: ec2_tags.AnsibleRoleApplication | default('false') | bool
+  database: ec2_tags.AnsibleRoleDatabase | default('false') | bool
+  database_write_endpoint: ec2_tags.DatabaseWriteEndpoint | default('false') | bool
