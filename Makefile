@@ -1,21 +1,36 @@
+.PHONY: deploy bootstrap infrastructure ansible \
+        destroy destroy-bootstrap destroy-all \
+        init-bootstrap init-infrastructure
 
-.PHONY: deploy bootstrap infrastructure ansible
-
+# Default deployment sequence
 deploy: bootstrap infrastructure ansible
 
+# Terraform bootstrap
 bootstrap:
 	cd terraform/bootstrap && terraform init && terraform apply
 
+# Main infrastructure
 infrastructure:
 	cd terraform/infrastructure && terraform init && terraform apply
 
+# Ansible configuration
 ansible:
 	cd ansible && ansible-playbook playbook.yml --ask-vault-pass
 
+# Initialize Terraform independently
+init-bootstrap:
+	cd terraform/bootstrap && terraform init
+
+init-infrastructure:
+	cd terraform/infrastructure && terraform init
+
+# Destroy main infrastructure
 destroy:
-	cd terraform/infrastructure && terraform init && terraform destroy
+	cd terraform/infrastructure && terraform destroy
 
-bootstrap-destroy:
-	cd terraform/bootstrap && terraform init && terraform destroy
+# Destroy bootstrap resources
+destroy-bootstrap:
+	cd terraform/bootstrap && terraform destroy
 
-destroy-all: destroy bootstrap-destroy
+# Destroy everything in dependency order
+destroy-all: destroy destroy-bootstrap
