@@ -14,7 +14,6 @@ resource "aws_iam_role" "gitea_ec2" {
   name                 = "${local.name}-ec2"
   path                 = "/gitea/"
   assume_role_policy   = data.aws_iam_policy_document.ec2_trust_assume.json
-  permissions_boundary = local.boundary_arn
 }
 
 # SSM Permissions

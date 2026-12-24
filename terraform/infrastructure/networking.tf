@@ -1,6 +1,5 @@
 locals {
   name         = "gitea"
-  boundary_arn = "arn:aws:iam::${var.aws_account_id}:policy/Boundary"
 }
 
 data "aws_availability_zones" "available" {
