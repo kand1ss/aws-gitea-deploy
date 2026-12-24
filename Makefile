@@ -1,6 +1,9 @@
 .PHONY: deploy bootstrap infrastructure ansible \
         destroy destroy-bootstrap destroy-all \
-        init-bootstrap init-infrastructure
+        init-bootstrap init-infrastructure \
+		lint setup-hooks
+
+# --- Infrastructure commands ---
 
 # Default deployment sequence
 deploy: bootstrap infrastructure ansible
@@ -34,3 +37,14 @@ destroy-bootstrap:
 
 # Destroy everything in dependency order
 destroy-all: destroy destroy-bootstrap
+
+# --- Code commands ---
+
+lint:
+	./scripts/lint.sh
+
+setup:
+	./scripts/setup.sh
+
+setup-hooks:
+	./scripts/setup_hooks.sh
