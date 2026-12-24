@@ -1,14 +1,13 @@
-terraform {
-  required_version = ">= 1.2"
+provider "aws" {
+  region = var.aws_region
 
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 6.75"
+  default_tags {
+    tags = {
+      Project     = "Gitea"
+      Environment = "Development"
+      ManagedBy   = "terraform"
     }
   }
 }
 
-provider "aws" {
-  region = var.aws_region
-}
+data "aws_partition" "current" {}

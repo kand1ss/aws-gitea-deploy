@@ -1,0 +1,74 @@
+resource "aws_kms_key" "ansible_ssm" {
+  description             = "Encryption key for Ansible SSM transfers"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_kms_alias" "ansible_ssm" {
+  name          = "alias/gitea-ansible-ssm"
+  target_key_id = aws_kms_key.ansible_ssm.key_id
+}
+
+resource "aws_s3_bucket" "ansible_ssm" {
+  bucket = "$gitea-ansible-ssm-${var.random_suffix}"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "ansible_ssm" {
+  bucket = aws_s3_bucket.ansible_ssm.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.ansible_ssm.arn
+    }
+
+    bucket_key_enabled = true
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "ansible_ssm" {
+  bucket = aws_s3_bucket.ansible_ssm.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_ownership_controls" "ansible_ssm" {
+  bucket = aws_s3_bucket.ansible_ssm.id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "ansible_ssm" {
+  bucket = aws_s3_bucket.ansible_ssm.id
+
+  rule {
+    id     = "expire-temporary-files"
+    status = "Enabled"
+
+    filter {
+      prefix = ""
+    }
+
+    expiration {
+      days = 1
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "ansible_ssm" {
+  bucket = aws_s3_bucket.ansible_ssm.id
+  policy = data.aws_iam_policy_document.deny_insecure_transport.json
+}
