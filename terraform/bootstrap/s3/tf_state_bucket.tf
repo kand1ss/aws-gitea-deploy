@@ -59,7 +59,32 @@ resource "aws_s3_bucket_ownership_controls" "terraform_state" {
   }
 }
 
+data "aws_iam_policy_document" "terraform_state_bucket" {
+  statement {
+    sid    = "DenyInsecureTransport"
+    effect = "Deny"
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    actions = ["s3:*"]
+
+    resources = [
+      aws_s3_bucket.terraform_state.arn,
+      "${aws_s3_bucket.terraform_state.arn}/*"
+    ]
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
 resource "aws_s3_bucket_policy" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
-  policy = data.aws_iam_policy_document.deny_insecure_transport.json
+  policy = data.aws_iam_policy_document.terraform_state_bucket.json
 }

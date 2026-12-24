@@ -14,7 +14,7 @@ resource "aws_kms_alias" "ansible_ssm" {
 }
 
 resource "aws_s3_bucket" "ansible_ssm" {
-  bucket = "$gitea-ansible-ssm-${var.random_suffix}"
+  bucket = "gitea-ansible-ssm-${var.random_suffix}"
 
   lifecycle {
     prevent_destroy = true
@@ -68,7 +68,32 @@ resource "aws_s3_bucket_lifecycle_configuration" "ansible_ssm" {
   }
 }
 
+data "aws_iam_policy_document" "ansible_ssm_bucket" {
+  statement {
+    sid    = "DenyInsecureTransport"
+    effect = "Deny"
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    actions = ["s3:*"]
+
+    resources = [
+      aws_s3_bucket.ansible_ssm.arn,
+      "${aws_s3_bucket.ansible_ssm.arn}/*"
+    ]
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
 resource "aws_s3_bucket_policy" "ansible_ssm" {
   bucket = aws_s3_bucket.ansible_ssm.id
-  policy = data.aws_iam_policy_document.deny_insecure_transport.json
+  policy = data.aws_iam_policy_document.ansible_ssm_bucket.json
 }

@@ -1,0 +1,24 @@
+variable "state_bucket_name" {
+  type = string
+}
+
+variable "state_key" {
+  type    = string
+  default = "terraform/infrastructure/terraform.tfstate"
+}
+
+variable "ansible_ssm_bucket_name" {
+  type = string
+}
+
+variable "terraform_backend_policy_arn" {
+    type = string
+}
+
+variable "ansible_ssm_policy_arn" {
+    type = string
+}
+
+variable "aws_region" {
+  type    = string
+}

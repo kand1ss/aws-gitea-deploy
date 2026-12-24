@@ -1,5 +1,5 @@
 variable "aws_account_id" {
-  description = "AWS account ID allowed to assume TerraformDeployer"
+  description = "AWS account ID allowed to assume Deployer"
   type        = string
 }
 
@@ -9,7 +9,7 @@ variable "bootstrap_principal_arn" {
 }
 
 # Trust policy
-data "aws_iam_policy_document" "terraform_deployer_trust" {
+data "aws_iam_policy_document" "deployer_trust" {
   statement {
     sid     = "AllowBootstrapPrincipal"
     effect  = "Allow"
@@ -23,21 +23,21 @@ data "aws_iam_policy_document" "terraform_deployer_trust" {
 }
 
 # Terraform execution role
-resource "aws_iam_role" "terraform_deployer" {
-  name               = "TerraformDeployer"
+resource "aws_iam_role" "deployer" {
+  name               = "Deployer"
   description        = "Role assumed by Terraform to manage infrastructure"
-  assume_role_policy = data.aws_iam_policy_document.terraform_deployer_trust.json
+  assume_role_policy = data.aws_iam_policy_document.deployer_trust.json
 
   max_session_duration = 3600
 
   tags = {
-    Name      = "TerraformDeployer"
+    Name      = "Deployer"
     ManagedBy = "Terraform"
   }
 }
 
 # Permissions policy
-data "aws_iam_policy_document" "terraform_deployer_permissions" {
+data "aws_iam_policy_document" "deployer_permissions" {
   statement {
     sid    = "ManageNetworking"
     effect = "Allow"
@@ -156,25 +156,166 @@ data "aws_iam_policy_document" "terraform_deployer_permissions" {
       "arn:aws:ssm:*::parameter/aws/service/canonical/ubuntu/server/*"
     ]
   }
+
+  statement {
+  sid    = "TerraformStateBucketAccess"
+  effect = "Allow"
+
+  actions = [
+    "s3:ListBucket"
+  ]
+
+  resources = [
+    "arn:aws:s3:::${var.state_bucket_name}"
+  ]
 }
 
-resource "aws_iam_policy" "terraform_deployer" {
-  name        = "TerraformDeployerPolicy"
+statement {
+  sid    = "TerraformStateObjectAccess"
+  effect = "Allow"
+
+  actions = [
+    "s3:GetObject",
+    "s3:PutObject"
+  ]
+
+  resources = [
+    "arn:aws:s3:::${var.state_bucket_name}/${var.state_key}"
+  ]
+}
+
+statement {
+  sid    = "TerraformStateLockAccess"
+  effect = "Allow"
+
+  actions = [
+    "s3:GetObject",
+    "s3:PutObject",
+    "s3:DeleteObject"
+  ]
+
+  resources = [
+    "arn:aws:s3:::${var.state_bucket_name}/${var.state_key}.tflock"
+  ]
+}
+
+statement {
+  sid    = "StartSSMSession"
+  effect = "Allow"
+
+  actions = [
+    "ssm:StartSession"
+  ]
+
+  resources = [
+    "arn:aws:ec2:${var.aws_region}:${var.aws_account_id}:instance/*",
+    "arn:aws:ssm:${var.aws_region}::document/SSM-SessionManagerRunShell"
+  ]
+
+  condition {
+    test     = "StringEquals"
+    variable = "ssm:resourceTag/Project"
+    values   = ["Gitea"]
+  }
+}
+
+statement {
+  sid    = "ManageSSMSessions"
+  effect = "Allow"
+
+  actions = [
+    "ssm:TerminateSession",
+    "ssm:ResumeSession"
+  ]
+
+  resources = [
+    "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:session/*"
+  ]
+}
+
+statement {
+  sid    = "SSMReadOperations"
+  effect = "Allow"
+
+  actions = [
+    "ssm:DescribeSessions",
+    "ssm:GetConnectionStatus",
+    "ssm:DescribeInstanceInformation"
+  ]
+
+  resources = ["*"]
+}
+
+statement {
+  sid    = "SSMDataChannel"
+  effect = "Allow"
+
+  actions = [
+    "ssmmessages:OpenDataChannel"
+  ]
+
+  resources = [
+    "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:session/*"
+  ]
+}
+
+statement {
+  sid    = "AnsibleSSMBucketMetadata"
+  effect = "Allow"
+
+  actions = [
+    "s3:ListBucket",
+    "s3:GetBucketLocation"
+  ]
+
+  resources = [
+    "arn:aws:s3:::${var.ansible_ssm_bucket_name}"
+  ]
+}
+
+statement {
+  sid    = "AnsibleSSMObjectAccess"
+  effect = "Allow"
+
+  actions = [
+    "s3:GetObject",
+    "s3:PutObject",
+    "s3:DeleteObject"
+  ]
+
+  resources = [
+    "arn:aws:s3:::${var.ansible_ssm_bucket_name}/i-*/*"
+  ]
+}
+}
+
+resource "aws_iam_policy" "deployer" {
+  name        = "DeployerPolicy"
   description = "Permissions for Terraform infrastructure provisioning"
 
-  policy = data.aws_iam_policy_document.terraform_deployer_permissions.json
+  policy = data.aws_iam_policy_document.deployer_permissions.json
 
   tags = {
     ManagedBy = "Terraform"
   }
 }
 
-resource "aws_iam_role_policy_attachment" "terraform_deployer" {
-  role       = aws_iam_role.terraform_deployer.name
-  policy_arn = aws_iam_policy.terraform_deployer.arn
+resource "aws_iam_role_policy_attachment" "deployer" {
+  role       = aws_iam_role.deployer.name
+  policy_arn = aws_iam_policy.deployer.arn
 }
 
-output "terraform_deployer_role_arn" {
-  description = "ARN of the TerraformDeployer role"
-  value       = aws_iam_role.terraform_deployer.arn
+resource "aws_iam_role_policy_attachment" "ansible_ssm" {
+  role       = aws_iam_role.deployer.name
+  policy_arn = var.ansible_ssm_policy_arn
+}
+
+resource "aws_iam_role_policy_attachment" "terraform_backend" {
+  role       = aws_iam_role.deployer.name
+  policy_arn = var.terraform_backend_policy_arn
+}
+
+output "deployer_role_arn" {
+  description = "ARN of the Deployer role"
+  value       = aws_iam_role.deployer.arn
 }
