@@ -4,6 +4,7 @@ ignore: |
   .venv/
   .ansible/
   collections/
+  ./collections/
   roles/*/molecule/
 
 rules:

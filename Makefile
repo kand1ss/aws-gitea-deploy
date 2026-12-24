@@ -41,10 +41,13 @@ destroy-all: destroy destroy-bootstrap
 # --- Code commands ---
 
 lint:
-	./scripts/lint.sh
+	./scripts/lint.sh $(ARGS)
+
+format:
+	./scripts/format.sh $(ARGS)
 
 setup:
-	./scripts/setup.sh
+	./scripts/setup.sh $(ARGS)
 
-setup-hooks:
-	./scripts/setup_hooks.sh
+hooks:
+	./scripts/install-hooks.sh

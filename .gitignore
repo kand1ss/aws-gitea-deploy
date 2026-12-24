@@ -4,6 +4,9 @@
 id_rsa
 id_ed25519
 
+# Ansible
+ansible/.collections/
+
 # Ansible Vault password
 .vault_pass
 vault_password
