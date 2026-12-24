@@ -12,8 +12,8 @@
       ansible.builtin.file:
         path: /tmp/gitea-gnupg
         state: directory
-        mode: '0700'
-      
+        mode: "0700"
+
     - name: Ensure curl present
       ansible.builtin.apt:
         name: curl
@@ -23,13 +23,13 @@
       ansible.builtin.get_url:
         url: "{{ gitea_url }}/{{ gitea_binary }}"
         dest: "/tmp/{{ gitea_binary }}"
-        mode: '0644'
+        mode: "0644"
 
     - name: Download Gitea signature
       ansible.builtin.get_url:
         url: "{{ gitea_url }}/{{ gitea_binary }}.asc"
         dest: "/tmp/{{ gitea_binary }}.asc"
-        mode: '0644'
+        mode: "0644"
 
     - name: Import Gitea GPG key
       ansible.builtin.command:
@@ -62,7 +62,7 @@
         remote_src: true
         owner: root
         group: root
-        mode: '0755'
+        mode: "0755"
 
     - name: Remove temporary files
       ansible.builtin.file:

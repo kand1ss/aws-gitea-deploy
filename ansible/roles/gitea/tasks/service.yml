@@ -5,7 +5,7 @@
     dest: /etc/systemd/system/gitea.service
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
   notify:
     - Reload systemd
     - Restart Gitea

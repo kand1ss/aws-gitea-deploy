@@ -19,7 +19,8 @@ compose:
   ansible_aws_ssm_bucket_name: '"gitea-ansible-ssm-089eade5"'
   ansible_aws_ssm_region: '"eu-north-1"'
   ansible_aws_ssm_bucket_sse_mode: '"aws:kms"'
-  ansible_aws_ssm_bucket_sse_kms_key_id: '"arn:aws:kms:eu-north-1:910445067973:key/f10b9acb-b136-499c-9d89-5230f46171c7"'
+  ansible_aws_ssm_bucket_sse_kms_key_id:
+    - '"arn:aws:kms:eu-north-1:910445067973:key/f10b9acb-b136-499c-9d89-5230f46171c7"'
 
   db_endpoint: private_ip_address
   db_port: "'5432'"

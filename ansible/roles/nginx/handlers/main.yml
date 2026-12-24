@@ -3,7 +3,7 @@
   ansible.builtin.service:
     name: nginx
     state: restarted
-    
+
 - name: Reload Nginx
   ansible.builtin.service:
     name: nginx

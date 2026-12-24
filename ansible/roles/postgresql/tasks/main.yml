@@ -37,7 +37,7 @@
         value: scram-sha-256
       become_user: postgres
       notify: Restart PostgreSQL
-    
+
     - name: Create database user
       community.postgresql.postgresql_user:
         name: "{{ db_user }}"
@@ -61,7 +61,7 @@
       become_user: postgres
       register: postgresql_hba_file
       changed_when: false
-    
+
     # Configure client authentication
     - name: Allow Gitea to connect through private IP
       community.postgresql.postgresql_pg_hba:

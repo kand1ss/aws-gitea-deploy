@@ -12,13 +12,13 @@ variable "ansible_ssm_bucket_name" {
 }
 
 variable "terraform_backend_policy_arn" {
-    type = string
+  type = string
 }
 
 variable "ansible_ssm_policy_arn" {
-    type = string
+  type = string
 }
 
 variable "aws_region" {
-  type    = string
+  type = string
 }

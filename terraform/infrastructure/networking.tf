@@ -1,5 +1,5 @@
 locals {
-  name         = "gitea"
+  name = "gitea"
 }
 
 data "aws_availability_zones" "available" {

@@ -158,135 +158,135 @@ data "aws_iam_policy_document" "deployer_permissions" {
   }
 
   statement {
-  sid    = "TerraformStateBucketAccess"
-  effect = "Allow"
+    sid    = "TerraformStateBucketAccess"
+    effect = "Allow"
 
-  actions = [
-    "s3:ListBucket"
-  ]
+    actions = [
+      "s3:ListBucket"
+    ]
 
-  resources = [
-    "arn:aws:s3:::${var.state_bucket_name}"
-  ]
-}
-
-statement {
-  sid    = "TerraformStateObjectAccess"
-  effect = "Allow"
-
-  actions = [
-    "s3:GetObject",
-    "s3:PutObject"
-  ]
-
-  resources = [
-    "arn:aws:s3:::${var.state_bucket_name}/${var.state_key}"
-  ]
-}
-
-statement {
-  sid    = "TerraformStateLockAccess"
-  effect = "Allow"
-
-  actions = [
-    "s3:GetObject",
-    "s3:PutObject",
-    "s3:DeleteObject"
-  ]
-
-  resources = [
-    "arn:aws:s3:::${var.state_bucket_name}/${var.state_key}.tflock"
-  ]
-}
-
-statement {
-  sid    = "StartSSMSession"
-  effect = "Allow"
-
-  actions = [
-    "ssm:StartSession"
-  ]
-
-  resources = [
-    "arn:aws:ec2:${var.aws_region}:${var.aws_account_id}:instance/*",
-    "arn:aws:ssm:${var.aws_region}::document/SSM-SessionManagerRunShell"
-  ]
-
-  condition {
-    test     = "StringEquals"
-    variable = "ssm:resourceTag/Project"
-    values   = ["Gitea"]
+    resources = [
+      "arn:aws:s3:::${var.state_bucket_name}"
+    ]
   }
-}
 
-statement {
-  sid    = "ManageSSMSessions"
-  effect = "Allow"
+  statement {
+    sid    = "TerraformStateObjectAccess"
+    effect = "Allow"
 
-  actions = [
-    "ssm:TerminateSession",
-    "ssm:ResumeSession"
-  ]
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject"
+    ]
 
-  resources = [
-    "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:session/*"
-  ]
-}
+    resources = [
+      "arn:aws:s3:::${var.state_bucket_name}/${var.state_key}"
+    ]
+  }
 
-statement {
-  sid    = "SSMReadOperations"
-  effect = "Allow"
+  statement {
+    sid    = "TerraformStateLockAccess"
+    effect = "Allow"
 
-  actions = [
-    "ssm:DescribeSessions",
-    "ssm:GetConnectionStatus",
-    "ssm:DescribeInstanceInformation"
-  ]
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject"
+    ]
 
-  resources = ["*"]
-}
+    resources = [
+      "arn:aws:s3:::${var.state_bucket_name}/${var.state_key}.tflock"
+    ]
+  }
 
-statement {
-  sid    = "SSMDataChannel"
-  effect = "Allow"
+  statement {
+    sid    = "StartSSMSession"
+    effect = "Allow"
 
-  actions = [
-    "ssmmessages:OpenDataChannel"
-  ]
+    actions = [
+      "ssm:StartSession"
+    ]
 
-  resources = [
-    "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:session/*"
-  ]
-}
+    resources = [
+      "arn:aws:ec2:${var.aws_region}:${var.aws_account_id}:instance/*",
+      "arn:aws:ssm:${var.aws_region}::document/SSM-SessionManagerRunShell"
+    ]
 
-statement {
-  sid    = "AnsibleSSMBucketMetadata"
-  effect = "Allow"
+    condition {
+      test     = "StringEquals"
+      variable = "ssm:resourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
 
-  actions = [
-    "s3:ListBucket",
-    "s3:GetBucketLocation"
-  ]
+  statement {
+    sid    = "ManageSSMSessions"
+    effect = "Allow"
 
-  resources = [
-    "arn:aws:s3:::${var.ansible_ssm_bucket_name}"
-  ]
-}
+    actions = [
+      "ssm:TerminateSession",
+      "ssm:ResumeSession"
+    ]
 
-statement {
-  sid    = "AnsibleSSMObjectAccess"
-  effect = "Allow"
+    resources = [
+      "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:session/*"
+    ]
+  }
 
-  actions = [
-    "s3:GetObject",
-    "s3:PutObject",
-    "s3:DeleteObject"
-  ]
+  statement {
+    sid    = "SSMReadOperations"
+    effect = "Allow"
 
-  resources = [
-    "arn:aws:s3:::${var.ansible_ssm_bucket_name}/i-*/*"
-  ]
-}
+    actions = [
+      "ssm:DescribeSessions",
+      "ssm:GetConnectionStatus",
+      "ssm:DescribeInstanceInformation"
+    ]
+
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "SSMDataChannel"
+    effect = "Allow"
+
+    actions = [
+      "ssmmessages:OpenDataChannel"
+    ]
+
+    resources = [
+      "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:session/*"
+    ]
+  }
+
+  statement {
+    sid    = "AnsibleSSMBucketMetadata"
+    effect = "Allow"
+
+    actions = [
+      "s3:ListBucket",
+      "s3:GetBucketLocation"
+    ]
+
+    resources = [
+      "arn:aws:s3:::${var.ansible_ssm_bucket_name}"
+    ]
+  }
+
+  statement {
+    sid    = "AnsibleSSMObjectAccess"
+    effect = "Allow"
+
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject"
+    ]
+
+    resources = [
+      "arn:aws:s3:::${var.ansible_ssm_bucket_name}/i-*/*"
+    ]
+  }
 }
 
 resource "aws_iam_policy" "deployer" {
