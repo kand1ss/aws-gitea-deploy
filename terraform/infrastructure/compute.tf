@@ -18,6 +18,9 @@ resource "aws_instance" "gitea" {
 
     snap install amazon-ssm-agent --classic
     snap start amazon-ssm-agent
+
+    sudo apt update
+    sudo apt install -y acl
   EOF
 
   metadata_options {
