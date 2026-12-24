@@ -55,12 +55,10 @@
     - name: Get PostgreSQL HBA configuration path
       ansible.builtin.command:
         argv:
-          - sudo
-          - -u
-          - postgres
           - psql
           - -tAc
           - SHOW hba_file;
+      become_user: postgres
       register: postgresql_hba_file
       changed_when: false
     
