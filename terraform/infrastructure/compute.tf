@@ -21,10 +21,6 @@ resource "aws_vpc_security_group_egress_rule" "http_egress" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
-data "http" "my_ip" {
-  url = "https://checkip.amazonaws.com"
-}
-
 resource "aws_vpc_security_group_ingress_rule" "http_ingress" {
   count             = var.http_ingress_cidr == null ? 0 : 1
   security_group_id = aws_security_group.gitea_ec2.id
@@ -34,36 +30,47 @@ resource "aws_vpc_security_group_ingress_rule" "http_ingress" {
   cidr_ipv4         = var.http_ingress_cidr
 }
 
-resource "aws_vpc_security_group_ingress_rule" "ssh_ingress" {
-  security_group_id = aws_security_group.gitea_ec2.id
-
-  description = "SSH access from my public IP"
-
-  ip_protocol = "tcp"
-  from_port   = 22
-  to_port     = 22
-
-  cidr_ipv4 = "${trimspace(data.http.my_ip.response_body)}/32"
-}
-
 data "aws_ssm_parameter" "ubuntu_2604" {
   name = "/aws/service/canonical/ubuntu/server/26.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
 }
 
-resource "aws_key_pair" "gitea" {
-  key_name   = "${local.name}-key"
-  public_key = file(pathexpand("~/.ssh/id_ed25519.pub"))
-
-  tags = {
-    Name = "${local.name}-key"
+# Trust Policy
+data "aws_iam_policy_document" "ec2_trust_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
   }
 }
 
-resource "aws_instance" "gitea" {
-  ami                         = data.aws_ssm_parameter.ubuntu_2604.value
-  instance_type               = var.instance_type
+# IAM Role
+resource "aws_iam_role" "gitea_ec2" {
+  name                 = "${local.name}-ec2"
+  path                 = "/gitea/"
+  assume_role_policy   = data.aws_iam_policy_document.ec2_trust_assume.json
+  permissions_boundary = local.boundary_arn
+}
 
-  key_name = aws_key_pair.gitea.key_name
+# SSM Permissions
+resource "aws_iam_role_policy_attachment" "ssm_core" {
+  role       = aws_iam_role.gitea_ec2.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# Instance Profile
+resource "aws_iam_instance_profile" "gitea_ec2" {
+  name = "${local.name}-ec2"
+  path = "/gitea/"
+  role = aws_iam_role.gitea_ec2.name
+}
+
+resource "aws_instance" "gitea" {
+  ami           = data.aws_ssm_parameter.ubuntu_2604.value
+  instance_type = var.instance_type
+
+  iam_instance_profile = aws_iam_instance_profile.gitea_ec2.name
 
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.gitea_ec2.id]
@@ -80,11 +87,11 @@ resource "aws_instance" "gitea" {
     encrypted   = true
   }
 
-  tags = { 
-    Name = "${local.name}-ec2"
+  tags = {
+    Name                   = "${local.name}-ec2"
     AnsibleRoleApplication = "true"
-    AnsibleRoleDatabase = "true"
-    DatabaseWriteEndpoint = "true"
+    AnsibleRoleDatabase    = "true"
+    DatabaseWriteEndpoint  = "true"
   }
 
   lifecycle {
