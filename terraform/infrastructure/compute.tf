@@ -12,6 +12,14 @@ resource "aws_instance" "gitea" {
   vpc_security_group_ids      = [aws_security_group.gitea_ec2.id]
   associate_public_ip_address = true
 
+  user_data = <<-EOF
+    #!/bin/bash
+    set -euxo pipefail
+
+    snap install amazon-ssm-agent --classic
+    snap start amazon-ssm-agent
+  EOF
+
   metadata_options {
     http_tokens                 = "required" # IMDSv2
     http_put_response_hop_limit = 1
