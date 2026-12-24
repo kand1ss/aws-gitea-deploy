@@ -105,6 +105,33 @@ data "aws_iam_policy_document" "terraform_deployer_permissions" {
   }
 
   statement {
+    sid    = "ManageRoles"
+    effect = "Allow"
+
+    actions = [
+      "iam:CreateRole",
+      "iam:TagRole",
+      "iam:GetRole",
+      "iam:ListRolePolicies",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListInstanceProfilesForRole",
+      "iam:DeleteRole",
+      "iam:CreateInstanceProfile",
+      "iam:TagInstanceProfile",
+      "iam:GetInstanceProfile",
+      "iam:AttachRolePolicy",
+      "iam:DeleteInstanceProfile",
+      "iam:AddRoleToInstanceProfile",
+      "iam:PassRole",
+      "iam:DetachRolePolicy",
+      "iam:RemoveRoleFromInstanceProfile",
+      "iam:DetachRole",
+    ]
+
+    resources = ["*"]
+  }
+
+  statement {
     sid    = "PassGiteaInstanceRole"
     effect = "Allow"
 
