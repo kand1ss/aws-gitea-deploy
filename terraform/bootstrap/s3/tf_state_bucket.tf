@@ -13,6 +13,7 @@ resource "aws_kms_alias" "terraform_state" {
   target_key_id = aws_kms_key.terraform_state.key_id
 }
 
+# checkov:skip=CKV2_AWS_62:Terraform state bucket has no event-driven consumers; state access is managed through Terraform and IAM.
 resource "aws_s3_bucket" "terraform_state" {
   bucket = "gitea-terraform-state-${var.random_suffix}"
 

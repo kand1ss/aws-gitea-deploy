@@ -13,6 +13,7 @@ resource "aws_kms_alias" "ansible_ssm" {
   target_key_id = aws_kms_key.ansible_ssm.key_id
 }
 
+# checkov:skip=CKV2_AWS_62:This bucket stores temporary Ansible SSM transfer files and has no event-driven consumers.
 resource "aws_s3_bucket" "ansible_ssm" {
   bucket = "gitea-ansible-ssm-${var.random_suffix}"
 
