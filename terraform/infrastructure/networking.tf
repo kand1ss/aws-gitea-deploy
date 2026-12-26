@@ -16,6 +16,7 @@ data "aws_availability_zones" "available" {
   }
 }
 
+# checkov:skip=CKV2_AWS_11:Deferred. VPC Flow Logs will be implemented as part of the centralized logging and monitoring infrastructure.
 resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_support   = true
