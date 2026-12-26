@@ -169,7 +169,9 @@ tf_check() {
     echo '--- terraform validate' &&
     clean_git_env terraform -chdir="$dir" validate &&
     echo '--- tflint' &&
-    clean_git_env tflint --chdir="$dir"
+    clean_git_env tflint \
+        --chdir="$dir" \
+        --config="$ROOT_DIR/.tflint.hcl"
 }
 
 if (( ${#TF_DIRS[@]} )); then

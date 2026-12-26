@@ -81,7 +81,10 @@ else
     for dir in terraform/bootstrap terraform/infrastructure; do
         if [[ -d "$dir" ]]; then
             log "Installing TFLint plugins: $dir"
-            tflint --chdir="$dir" --init
+            tflint \
+                --chdir="$dir" \
+                --config="$ROOT_DIR/.tflint.hcl" \
+                --init
         fi
     done
 

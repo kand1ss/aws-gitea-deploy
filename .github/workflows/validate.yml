@@ -35,12 +35,12 @@ jobs:
         uses: terraform-linters/setup-tflint@v6
 
       - name: Initialize TFLint
-        run: tflint --init
         working-directory: terraform/infrastructure
+        run: tflint --config="$GITHUB_WORKSPACE/.tflint.hcl" --init
 
-      - name: TFLint
-        run: tflint --recursive
+      - name: Run TFLint
         working-directory: terraform/infrastructure
+        run: tflint --config="$GITHUB_WORKSPACE/.tflint.hcl" --recursive
 
       - name: Setup Python
         uses: actions/setup-python@v7
