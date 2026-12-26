@@ -1,7 +1,27 @@
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_policy_document" "ansible_ssm_kms" {
+  statement {
+    sid    = "EnableIAMUserPermissions"
+    effect = "Allow"
+
+    principals {
+      type = "AWS"
+      identifiers = [
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
+      ]
+    }
+
+    actions   = ["kms:*"]
+    resources = ["*"]
+  }
+}
+
 resource "aws_kms_key" "ansible_ssm" {
   description             = "Encryption key for Ansible SSM transfers"
   enable_key_rotation     = true
   deletion_window_in_days = 30
+  policy                  = data.aws_iam_policy_document.ansible_ssm_kms.json
 
   lifecycle {
     prevent_destroy = true
