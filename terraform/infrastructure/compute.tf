@@ -6,6 +6,8 @@ resource "aws_instance" "gitea" {
   ami           = data.aws_ssm_parameter.ubuntu_2604.value
   instance_type = var.instance_type
 
+  ebs_optimized = true
+
   iam_instance_profile = aws_iam_instance_profile.gitea_ec2.name
 
   subnet_id                   = aws_subnet.public.id
