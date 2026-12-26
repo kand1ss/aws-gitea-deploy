@@ -4,9 +4,15 @@ locals {
 
 data "aws_availability_zones" "available" {
   state = "available"
+
   filter {
     name   = "opt-in-status"
     values = ["opt-in-not-required"]
+  }
+
+  filter {
+    name   = "zone-id"
+    values = ["eun1-az1", "eun1-az2"]
   }
 }
 
