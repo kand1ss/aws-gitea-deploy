@@ -871,12 +871,40 @@ data "aws_iam_policy_document" "deployer_ssm_permissions" {
   }
 
   statement {
-    sid    = "SSMReadOperations"
+    sid    = "DescribeSSMSessions"
     effect = "Allow"
 
     actions = [
-      "ssm:DescribeSessions",
-      "ssm:GetConnectionStatus",
+      "ssm:DescribeSessions"
+    ]
+
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "GetGiteaInstanceConnectionStatus"
+    effect = "Allow"
+
+    actions = [
+      "ssm:GetConnectionStatus"
+    ]
+
+    resources = [
+      "arn:aws:ec2:${var.aws_region}:${var.aws_account_id}:instance/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ssm:resourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "DescribeSSMInstanceInformation"
+    effect = "Allow"
+
+    actions = [
       "ssm:DescribeInstanceInformation"
     ]
 
