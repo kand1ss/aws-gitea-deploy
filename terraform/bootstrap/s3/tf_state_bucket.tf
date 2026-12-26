@@ -32,6 +32,8 @@ resource "aws_kms_alias" "terraform_state" {
 }
 
 # checkov:skip=CKV2_AWS_62:Terraform state bucket has no event-driven consumers; state access is managed through Terraform and IAM.
+# checkov:skip=CKV_AWS_18:Access logging is deferred until centralized audit logging is implemented.
+# checkov:skip=CKV_AWS_144:Cross-region replication is deferred until a dedicated disaster recovery strategy is implemented.
 resource "aws_s3_bucket" "terraform_state" {
   bucket = "gitea-terraform-state-${var.random_suffix}"
 
