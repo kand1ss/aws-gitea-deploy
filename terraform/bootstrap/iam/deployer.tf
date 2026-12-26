@@ -1,11 +1,9 @@
-variable "aws_account_id" {
-  description = "AWS account ID allowed to assume Deployer"
-  type        = string
-}
+locals {
+  gitea_role_name = "gitea-ec2"
+  gitea_role_path = "/gitea/"
 
-variable "bootstrap_principal_arn" {
-  description = "IAM principal ARN used to run Bootstrap"
-  type        = string
+  gitea_role_arn             = "arn:aws:iam::${var.aws_account_id}:role${local.gitea_role_path}${local.gitea_role_name}"
+  gitea_instance_profile_arn = "arn:aws:iam::${var.aws_account_id}:instance-profile${local.gitea_role_path}${local.gitea_role_name}"
 }
 
 # Trust policy
@@ -104,31 +102,131 @@ data "aws_iam_policy_document" "deployer_permissions" {
     resources = ["*"]
   }
 
+  # Create Gitea EC2 Role
   statement {
-    sid    = "ManageRoles"
+    sid    = "CreateGiteaRole"
     effect = "Allow"
 
     actions = [
       "iam:CreateRole",
-      "iam:TagRole",
-      "iam:GetRole",
-      "iam:ListRolePolicies",
-      "iam:ListAttachedRolePolicies",
-      "iam:ListInstanceProfilesForRole",
-      "iam:DeleteRole",
-      "iam:CreateInstanceProfile",
-      "iam:TagInstanceProfile",
-      "iam:GetInstanceProfile",
-      "iam:AttachRolePolicy",
-      "iam:DeleteInstanceProfile",
-      "iam:AddRoleToInstanceProfile",
-      "iam:PassRole",
-      "iam:DetachRolePolicy",
-      "iam:RemoveRoleFromInstanceProfile",
-      "iam:DetachRole",
+      "iam:TagRole"
     ]
 
-    resources = ["*"]
+    resources = [
+      local.gitea_role_arn
+    ]
+  }
+
+  # Manage Gitea EC2 Role
+  statement {
+    sid    = "ManageGiteaRole"
+    effect = "Allow"
+
+    actions = [
+      "iam:GetRole",
+      "iam:DeleteRole",
+      "iam:UpdateAssumeRolePolicy",
+      "iam:ListRolePolicies",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListRoleTags",
+      "iam:UntagRole"
+    ]
+
+    resources = [
+      local.gitea_role_arn
+    ]
+  }
+
+  # Attach only AmazonSSMManagedInstanceCore
+  statement {
+    sid    = "AttachGiteaSSMPolicy"
+    effect = "Allow"
+
+    actions = [
+      "iam:AttachRolePolicy",
+      "iam:DetachRolePolicy"
+    ]
+
+    resources = [
+      local.gitea_role_arn
+    ]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "iam:PolicyARN"
+
+      values = [
+        "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      ]
+    }
+  }
+
+  # Create Gitea Instance Profile
+  statement {
+    sid    = "CreateGiteaInstanceProfile"
+    effect = "Allow"
+
+    actions = [
+      "iam:CreateInstanceProfile",
+      "iam:TagInstanceProfile"
+    ]
+
+    resources = [
+      local.gitea_instance_profile_arn
+    ]
+  }
+
+  # Manage Gitea Instance Profile
+  statement {
+    sid    = "ManageGiteaInstanceProfile"
+    effect = "Allow"
+
+    actions = [
+      "iam:GetInstanceProfile",
+      "iam:DeleteInstanceProfile",
+      "iam:AddRoleToInstanceProfile",
+      "iam:RemoveRoleFromInstanceProfile",
+      "iam:ListInstanceProfileTags",
+      "iam:UntagInstanceProfile"
+    ]
+
+    resources = [
+      local.gitea_instance_profile_arn
+    ]
+  }
+
+  # Pass Gitea Role to EC2
+  statement {
+    sid    = "PassGiteaRoleToEC2"
+    effect = "Allow"
+
+    actions = [
+      "iam:PassRole"
+    ]
+
+    resources = [
+      local.gitea_role_arn
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["ec2.amazonaws.com"]
+    }
+  }
+
+  # List Instance Profiles associated with Gitea Role
+  statement {
+    sid    = "ListGiteaInstanceProfiles"
+    effect = "Allow"
+
+    actions = [
+      "iam:ListInstanceProfilesForRole"
+    ]
+
+    resources = [
+      local.gitea_role_arn
+    ]
   }
 
   statement {

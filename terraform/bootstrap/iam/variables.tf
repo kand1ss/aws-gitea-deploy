@@ -1,3 +1,13 @@
+variable "aws_account_id" {
+  description = "AWS account ID allowed to assume Deployer"
+  type        = string
+}
+
+variable "bootstrap_principal_arn" {
+  description = "IAM principal ARN used to run Bootstrap"
+  type        = string
+}
+
 variable "state_bucket_name" {
   type = string
 }
