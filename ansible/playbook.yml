@@ -4,7 +4,7 @@
   hosts: database
   roles:
     - postgresql
-    
+
 - name: Setup app
   become: true
   hosts: app

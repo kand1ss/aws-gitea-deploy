@@ -1,0 +1,101 @@
+
+name: Infrastructure Validation
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+
+      - name: Terraform Format
+        run: terraform fmt -check -recursive terraform/
+
+      - name: Terraform Init
+        working-directory: terraform/infrastructure
+        run: terraform init -backend=false -lockfile=readonly
+
+      - name: Terraform Validate
+        working-directory: terraform/infrastructure
+        run: terraform validate
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v6
+
+      - name: Initialize TFLint
+        working-directory: terraform/infrastructure
+        run: tflint --config="$GITHUB_WORKSPACE/.tflint.hcl" --init
+
+      - name: Run TFLint
+        working-directory: terraform/infrastructure
+        run: tflint --config="$GITHUB_WORKSPACE/.tflint.hcl" --recursive
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Checkov
+        run: pip install checkov
+
+      - name: Checkov Security Scan
+        run: checkov -d terraform/ --framework terraform
+
+  ansible:
+    name: Ansible Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Ansible
+        run: |
+          pip install ansible yamllint
+
+      - name: Install Collections
+        working-directory: ansible
+        run: ansible-galaxy collection install -r requirements.yml
+
+      - name: YAML Lint
+        run: yamllint -c .yamllint ansible/
+
+      - name: Syntax Check
+        working-directory: ansible
+        run: ansible-playbook playbook.yml --syntax-check
+
+  secrets:
+    name: Secret Scanning
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks Scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+

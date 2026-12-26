@@ -5,7 +5,7 @@
     state: directory
     owner: git
     group: git
-    mode: '0750'
+    mode: "0750"
   loop:
     - "{{ gitea_work_dir }}/custom"
     - "{{ gitea_work_dir }}/data"
@@ -17,13 +17,13 @@
     state: directory
     owner: git
     group: git
-    mode: '0750'
+    mode: "0750"
     recurse: true
-    
+
 - name: Create Gitea configuration directory
   ansible.builtin.file:
     path: "{{ gitea_config_dir }}"
     state: directory
     owner: root
     group: git
-    mode: '0770'
+    mode: "0770"
