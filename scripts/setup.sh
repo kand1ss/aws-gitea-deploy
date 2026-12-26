@@ -11,6 +11,13 @@ VENV_DIR="$ANSIBLE_DIR/.venv"
 COLLECTIONS_DIR="$ANSIBLE_DIR/.collections"
 STAMP="$VENV_DIR/.setup-stamp"
 
+PYTHON_MAJOR="$("python3" -c 'import sys; print(sys.version_info.major)')"
+PYTHON_MINOR="$("python3" -c 'import sys; print(sys.version_info.minor)')"
+
+if (( PYTHON_MAJOR < 3 || (PYTHON_MAJOR == 3 && PYTHON_MINOR < 14) )); then
+    die "Python >= 3.14 is required. Found $SYSTEM_PY"
+fi
+
 FORCE=0
 case "${1:-}" in
     '')      ;;
