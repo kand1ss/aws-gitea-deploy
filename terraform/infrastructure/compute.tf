@@ -7,11 +7,14 @@ resource "aws_instance" "gitea" {
   instance_type = var.instance_type
 
   ebs_optimized = true
+  monitoring    = true
 
   iam_instance_profile = aws_iam_instance_profile.gitea_ec2.name
 
-  subnet_id                   = aws_subnet.public.id
-  vpc_security_group_ids      = [aws_security_group.gitea_ec2.id]
+  subnet_id              = aws_subnet.public.id
+  vpc_security_group_ids = [aws_security_group.gitea_ec2.id]
+
+  # checkov:skip=CKV_AWS_88:Temporary architecture decision. EC2 will move to a private subnet behind an ALB in the next infrastructure iteration.
   associate_public_ip_address = true
 
   user_data = <<-EOF
