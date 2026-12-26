@@ -503,6 +503,37 @@ data "aws_iam_policy_document" "deployer_networking_tags_permissions" {
   }
 
   statement {
+    sid    = "TagGiteaDefaultSecurityGroups"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateTags"
+    ]
+
+    resources = [
+      "arn:aws:ec2:${var.aws_region}:${var.aws_account_id}:security-group/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+
+      values = [
+        "Name",
+        "Project",
+        "Environment",
+        "ManagedBy"
+      ]
+    }
+  }
+
+  statement {
     sid    = "TagGiteaSecurityGroups"
     effect = "Allow"
 
@@ -575,6 +606,32 @@ data "aws_iam_policy_document" "deployer_compute_permissions" {
     condition {
       test     = "StringEquals"
       variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:InstanceType"
+      values   = [var.instance_type]
+    }
+  }
+
+  statement {
+    sid    = "MonitorGiteaInstance"
+    effect = "Allow"
+
+    actions = [
+      "ec2:MonitorInstances",
+      "ec2:UnmonitorInstances"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
       values   = ["Gitea"]
     }
 
