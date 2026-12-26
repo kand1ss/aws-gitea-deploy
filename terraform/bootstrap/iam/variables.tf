@@ -3,6 +3,14 @@ variable "aws_account_id" {
   type        = string
 }
 
+variable "aws_region" {
+  type = string
+}
+
+variable "instance_type" {
+  type = string
+}
+
 variable "bootstrap_principal_arn" {
   description = "IAM principal ARN used to run Bootstrap"
   type        = string
@@ -26,9 +34,5 @@ variable "terraform_backend_policy_arn" {
 }
 
 variable "ansible_ssm_policy_arn" {
-  type = string
-}
-
-variable "aws_region" {
   type = string
 }

@@ -1,9 +1,21 @@
+data "aws_partition" "current" {}
+data "aws_caller_identity" "current" {}
+
 locals {
   gitea_role_name = "gitea-ec2"
   gitea_role_path = "/gitea/"
 
   gitea_role_arn             = "arn:aws:iam::${var.aws_account_id}:role${local.gitea_role_path}${local.gitea_role_name}"
   gitea_instance_profile_arn = "arn:aws:iam::${var.aws_account_id}:instance-profile${local.gitea_role_path}${local.gitea_role_name}"
+}
+
+locals {
+  allowed_networking_tag_keys = [
+    "Project",
+    "Name",
+    "ManagedBy",
+    "Environment"
+  ]
 }
 
 # Trust policy
@@ -35,39 +47,17 @@ resource "aws_iam_role" "deployer" {
 }
 
 # Permissions policy
-data "aws_iam_policy_document" "deployer_permissions" {
+data "aws_iam_policy_document" "deployer_networking_permissions" {
   statement {
-    sid    = "ManageNetworking"
+    sid    = "DescribeNetworking"
     effect = "Allow"
 
     actions = [
-      "ec2:CreateVpc",
-      "ec2:DeleteVpc",
       "ec2:DescribeVpcs",
-      "ec2:ModifyVpcAttribute",
-      "ec2:CreateSubnet",
-      "ec2:DeleteSubnet",
       "ec2:DescribeSubnets",
-      "ec2:ModifySubnetAttribute",
-      "ec2:CreateInternetGateway",
-      "ec2:AttachInternetGateway",
-      "ec2:DetachInternetGateway",
-      "ec2:DeleteInternetGateway",
       "ec2:DescribeInternetGateways",
-      "ec2:CreateRouteTable",
-      "ec2:DeleteRouteTable",
       "ec2:DescribeRouteTables",
-      "ec2:CreateRoute",
-      "ec2:DeleteRoute",
-      "ec2:AssociateRouteTable",
-      "ec2:DisassociateRouteTable",
-      "ec2:CreateSecurityGroup",
-      "ec2:DeleteSecurityGroup",
       "ec2:DescribeSecurityGroups",
-      "ec2:AuthorizeSecurityGroupIngress",
-      "ec2:AuthorizeSecurityGroupEgress",
-      "ec2:RevokeSecurityGroupIngress",
-      "ec2:RevokeSecurityGroupEgress",
       "ec2:DescribeSecurityGroupRules",
       "ec2:DescribeNetworkInterfaces",
       "ec2:DescribeAvailabilityZones",
@@ -78,30 +68,634 @@ data "aws_iam_policy_document" "deployer_permissions" {
       "ec2:DescribeInstanceAttribute",
       "ec2:DescribeVolumes",
       "ec2:DescribeInstanceCreditSpecifications",
-      "ec2:ImportKeyPair",
-      "ec2:DescribeKeyPairs",
-      "ec2:DeleteKeyPair"
+      "ec2:DescribeKeyPairs"
+    ]
+
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.aws_region]
+    }
+  }
+
+  statement {
+    sid    = "CreateGiteaVpc"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateVpc"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:vpc/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+      values   = local.allowed_networking_tag_keys
+    }
+  }
+
+  statement {
+    sid    = "ManageGiteaVpc"
+    effect = "Allow"
+
+    actions = [
+      "ec2:DeleteVpc",
+      "ec2:ModifyVpcAttribute"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:vpc/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "CreateGiteaSubnet"
+    effect = "Allow"
+
+    actions = ["ec2:CreateSubnet"]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:subnet/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+      values   = local.allowed_networking_tag_keys
+    }
+  }
+
+  statement {
+    sid    = "CreateGiteaSubnetInGiteaVpc"
+    effect = "Allow"
+
+    actions = ["ec2:CreateSubnet"]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:vpc/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "ManageGiteaSubnet"
+    effect = "Allow"
+
+    actions = [
+      "ec2:DeleteSubnet",
+      "ec2:ModifySubnetAttribute"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:subnet/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "CreateGiteaInternetGateway"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateInternetGateway"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:internet-gateway/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+      values   = local.allowed_networking_tag_keys
+    }
+  }
+
+  statement {
+    sid    = "DeleteGiteaInternetGateway"
+    effect = "Allow"
+
+    actions = ["ec2:DeleteInternetGateway"]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:internet-gateway/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "ManageGiteaInternetGatewayAttachment"
+    effect = "Allow"
+
+    actions = [
+      "ec2:AttachInternetGateway",
+      "ec2:DetachInternetGateway"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:internet-gateway/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:vpc/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "CreateGiteaRouteTable"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateRouteTable"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:route-table/*",
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+      values   = local.allowed_networking_tag_keys
+    }
+  }
+
+  statement {
+    sid    = "CreateGiteaRouteTableInGiteaVpc"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateRouteTable"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:vpc/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "ManageGiteaRouteTable"
+    effect = "Allow"
+
+    actions = [
+      "ec2:DeleteRouteTable",
+      "ec2:CreateRoute",
+      "ec2:DeleteRoute",
+      "ec2:ReplaceRoute"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:route-table/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "AssociateGiteaRouteTable"
+    effect = "Allow"
+
+    actions = [
+      "ec2:AssociateRouteTable",
+      "ec2:DisassociateRouteTable"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:route-table/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:subnet/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "CreateGiteaSecurityGroup"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateSecurityGroup"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:security-group/*",
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+      values   = local.allowed_networking_tag_keys
+    }
+  }
+
+  statement {
+    sid    = "CreateGiteaSecurityGroupInGiteaVpc"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateSecurityGroup"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:vpc/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "ManageGiteaSecurityGroup"
+    effect = "Allow"
+
+    actions = [
+      "ec2:DeleteSecurityGroup",
+      "ec2:AuthorizeSecurityGroupIngress",
+      "ec2:AuthorizeSecurityGroupEgress",
+      "ec2:RevokeSecurityGroupIngress",
+      "ec2:RevokeSecurityGroupEgress"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:security-group/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "ManageGiteaSecurityGroupRules"
+    effect = "Allow"
+
+    actions = [
+      "ec2:AuthorizeSecurityGroupIngress",
+      "ec2:AuthorizeSecurityGroupEgress"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:security-group-rule/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "deployer_networking_tags_permissions" {
+  statement {
+    sid    = "TagGiteaNetworkingOnCreation"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateTags"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:vpc/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:subnet/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:internet-gateway/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:route-table/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:security-group/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:CreateAction"
+      values = [
+        "CreateVpc",
+        "CreateSubnet",
+        "CreateInternetGateway",
+        "CreateRouteTable",
+        "CreateSecurityGroup"
+      ]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+      values   = local.allowed_networking_tag_keys
+    }
+  }
+
+  statement {
+    sid    = "TagGiteaSecurityGroupRulesOnCreation"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateTags"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:security-group-rule/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:CreateAction"
+
+      values = [
+        "AuthorizeSecurityGroupIngress",
+        "AuthorizeSecurityGroupEgress"
+      ]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+
+      values = [
+        "Project",
+        "ManagedBy",
+        "Environment"
+      ]
+    }
+  }
+
+  statement {
+    sid    = "TagGiteaSecurityGroups"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateTags"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.aws_account_id}:security-group/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+
+      values = [
+        "Name",
+        "Project",
+        "ManagedBy",
+        "Environment"
+      ]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "deployer_compute_permissions" {
+  statement {
+    sid    = "DescribeCompute"
+    effect = "Allow"
+
+    actions = [
+      "ec2:DescribeInstances",
+      "ec2:DescribeInstanceStatus"
     ]
 
     resources = ["*"]
   }
 
   statement {
-    sid    = "ManageCompute"
+    sid    = "ReadUbuntuAMIParameters"
     effect = "Allow"
 
     actions = [
-      "ec2:RunInstances",
-      "ec2:TerminateInstances",
-      "ec2:DescribeInstances",
-      "ec2:DescribeInstanceStatus",
+      "ssm:GetParameter"
+    ]
+
+    resources = [
+      "arn:aws:ssm:*::parameter/aws/service/canonical/ubuntu/server/*"
+    ]
+  }
+
+  statement {
+    sid    = "RunGiteaInstance"
+    effect = "Allow"
+
+    actions = [
+      "ec2:RunInstances"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:InstanceType"
+      values   = [var.instance_type]
+    }
+  }
+
+  statement {
+    sid    = "RunGiteaInstanceDependencies"
+    effect = "Allow"
+
+    actions = [
+      "ec2:RunInstances"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}::image/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:subnet/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:security-group/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:network-interface/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:volume/*"
+    ]
+  }
+
+  statement {
+    sid    = "TagComputeResourcesOnLaunch"
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateTags"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*",
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:volume/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:CreateAction"
+      values   = ["RunInstances"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+      values = [
+        "Name",
+        "Environment",
+        "Project",
+        "ManagedBy",
+        "AnsibleRoleApplication",
+        "AnsibleRoleDatabase",
+        "DatabaseWriteEndpoint"
+      ]
+    }
+  }
+
+  statement {
+    sid    = "ManageGiteaInstanceTags"
+    effect = "Allow"
+
+    actions = [
       "ec2:CreateTags",
       "ec2:DeleteTags"
     ]
 
-    resources = ["*"]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "aws:TagKeys"
+      values = [
+        "Name",
+        "Project",
+        "Environment",
+        "AnsibleRoleApplication",
+        "AnsibleRoleDatabase",
+        "DatabaseWriteEndpoint"
+      ]
+    }
   }
 
+  statement {
+    sid    = "TerminateGiteaInstances"
+    effect = "Allow"
+
+    actions = [
+      "ec2:TerminateInstances"
+    ]
+
+    resources = [
+      "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "deployer_iam_permissions" {
   # Create Gitea EC2 Role
   statement {
     sid    = "CreateGiteaRole"
@@ -125,7 +719,6 @@ data "aws_iam_policy_document" "deployer_permissions" {
     actions = [
       "iam:GetRole",
       "iam:DeleteRole",
-      "iam:UpdateAssumeRolePolicy",
       "iam:ListRolePolicies",
       "iam:ListAttachedRolePolicies",
       "iam:ListRoleTags",
@@ -228,33 +821,83 @@ data "aws_iam_policy_document" "deployer_permissions" {
       local.gitea_role_arn
     ]
   }
+}
 
+data "aws_iam_policy_document" "deployer_ssm_permissions" {
   statement {
-    sid    = "PassGiteaInstanceRole"
+    sid    = "StartSessionOnGiteaInstances"
     effect = "Allow"
 
     actions = [
-      "iam:PassRole"
+      "ssm:StartSession"
     ]
 
     resources = [
-      "arn:aws:iam::${var.aws_account_id}:role/GiteaEC2Role"
+      "arn:aws:ec2:${var.aws_region}:${var.aws_account_id}:instance/*"
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ssm:resourceTag/Project"
+      values   = ["Gitea"]
+    }
+  }
+
+  statement {
+    sid    = "StartSessionWithShellDocument"
+    effect = "Allow"
+
+    actions = [
+      "ssm:StartSession"
+    ]
+
+    resources = [
+      "arn:aws:ssm:${var.aws_region}::document/SSM-SessionManagerRunShell"
     ]
   }
 
   statement {
-    sid    = "ReadUbuntuAMIParameters"
+    sid    = "ManageSSMSessions"
     effect = "Allow"
 
     actions = [
-      "ssm:GetParameter"
+      "ssm:TerminateSession",
+      "ssm:ResumeSession"
     ]
 
     resources = [
-      "arn:aws:ssm:*::parameter/aws/service/canonical/ubuntu/server/*"
+      "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:session/*"
     ]
   }
 
+  statement {
+    sid    = "SSMReadOperations"
+    effect = "Allow"
+
+    actions = [
+      "ssm:DescribeSessions",
+      "ssm:GetConnectionStatus",
+      "ssm:DescribeInstanceInformation"
+    ]
+
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "SSMDataChannel"
+    effect = "Allow"
+
+    actions = [
+      "ssmmessages:OpenDataChannel"
+    ]
+
+    resources = [
+      "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:session/*"
+    ]
+  }
+}
+
+data "aws_iam_policy_document" "deployer_backend_permissions" {
   statement {
     sid    = "TerraformStateBucketAccess"
     effect = "Allow"
@@ -298,66 +941,6 @@ data "aws_iam_policy_document" "deployer_permissions" {
   }
 
   statement {
-    sid    = "StartSSMSession"
-    effect = "Allow"
-
-    actions = [
-      "ssm:StartSession"
-    ]
-
-    resources = [
-      "arn:aws:ec2:${var.aws_region}:${var.aws_account_id}:instance/*",
-      "arn:aws:ssm:${var.aws_region}::document/SSM-SessionManagerRunShell"
-    ]
-
-    condition {
-      test     = "StringEquals"
-      variable = "ssm:resourceTag/Project"
-      values   = ["Gitea"]
-    }
-  }
-
-  statement {
-    sid    = "ManageSSMSessions"
-    effect = "Allow"
-
-    actions = [
-      "ssm:TerminateSession",
-      "ssm:ResumeSession"
-    ]
-
-    resources = [
-      "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:session/*"
-    ]
-  }
-
-  statement {
-    sid    = "SSMReadOperations"
-    effect = "Allow"
-
-    actions = [
-      "ssm:DescribeSessions",
-      "ssm:GetConnectionStatus",
-      "ssm:DescribeInstanceInformation"
-    ]
-
-    resources = ["*"]
-  }
-
-  statement {
-    sid    = "SSMDataChannel"
-    effect = "Allow"
-
-    actions = [
-      "ssmmessages:OpenDataChannel"
-    ]
-
-    resources = [
-      "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:session/*"
-    ]
-  }
-
-  statement {
     sid    = "AnsibleSSMBucketMetadata"
     effect = "Allow"
 
@@ -387,20 +970,100 @@ data "aws_iam_policy_document" "deployer_permissions" {
   }
 }
 
-resource "aws_iam_policy" "deployer" {
-  name        = "DeployerPolicy"
-  description = "Permissions for Terraform infrastructure provisioning"
+resource "aws_iam_policy" "deployer_networking" {
+  name        = "DeployerNetworkingPolicy"
+  description = "Permissions for networking provisioning"
 
-  policy = data.aws_iam_policy_document.deployer_permissions.json
+  policy = data.aws_iam_policy_document.deployer_networking_permissions.json
 
   tags = {
     ManagedBy = "Terraform"
   }
 }
 
-resource "aws_iam_role_policy_attachment" "deployer" {
+resource "aws_iam_policy" "deployer_networking_tags" {
+  name        = "DeployerNetworkingTagsPolicy"
+  description = "Permissions for networking tags provisioning"
+
+  policy = data.aws_iam_policy_document.deployer_networking_tags_permissions.json
+
+  tags = {
+    ManagedBy = "Terraform"
+  }
+}
+
+resource "aws_iam_policy" "deployer_compute" {
+  name        = "DeployerComputePolicy"
+  description = "Permissions for compute provisioning"
+
+  policy = data.aws_iam_policy_document.deployer_compute_permissions.json
+
+  tags = {
+    ManagedBy = "Terraform"
+  }
+}
+
+resource "aws_iam_policy" "deployer_iam" {
+  name        = "DeployerIAMPolicy"
+  description = "Permissions for IAM provisioning"
+
+  policy = data.aws_iam_policy_document.deployer_iam_permissions.json
+
+  tags = {
+    ManagedBy = "Terraform"
+  }
+}
+
+resource "aws_iam_policy" "deployer_ssm" {
+  name        = "DeployerSSMPolicy"
+  description = "Permissions for SSM provisioning"
+
+  policy = data.aws_iam_policy_document.deployer_ssm_permissions.json
+
+  tags = {
+    ManagedBy = "Terraform"
+  }
+}
+
+resource "aws_iam_policy" "deployer_backend" {
+  name        = "DeployerBackendPolicy"
+  description = "Permissions for backend access"
+
+  policy = data.aws_iam_policy_document.deployer_ssm_permissions.json
+
+  tags = {
+    ManagedBy = "Terraform"
+  }
+}
+
+resource "aws_iam_role_policy_attachment" "deployer_networking" {
   role       = aws_iam_role.deployer.name
-  policy_arn = aws_iam_policy.deployer.arn
+  policy_arn = aws_iam_policy.deployer_networking.arn
+}
+
+resource "aws_iam_role_policy_attachment" "deployer_networking_tags" {
+  role       = aws_iam_role.deployer.name
+  policy_arn = aws_iam_policy.deployer_networking_tags.arn
+}
+
+resource "aws_iam_role_policy_attachment" "deployer_compute" {
+  role       = aws_iam_role.deployer.name
+  policy_arn = aws_iam_policy.deployer_compute.arn
+}
+
+resource "aws_iam_role_policy_attachment" "deployer_iam" {
+  role       = aws_iam_role.deployer.name
+  policy_arn = aws_iam_policy.deployer_iam.arn
+}
+
+resource "aws_iam_role_policy_attachment" "deployer_ssm" {
+  role       = aws_iam_role.deployer.name
+  policy_arn = aws_iam_policy.deployer_ssm.arn
+}
+
+resource "aws_iam_role_policy_attachment" "deployer_backend" {
+  role       = aws_iam_role.deployer.name
+  policy_arn = aws_iam_policy.deployer_backend.arn
 }
 
 resource "aws_iam_role_policy_attachment" "ansible_ssm" {
